@@ -36,6 +36,7 @@ import csv
 from datetime import datetime, timedelta, timezone
 import io
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -107,8 +108,8 @@ TIMEFRAME_MN1 = 'MN1'
 TOOLS = frozenset({
     'get_account_info', 'get_symbol_price', 'get_all_positions', 'get_all_pending_orders',
     'get_deals', 'get_candles_latest', 'get_symbols',
-    # the two write tools used to enter and protect a trade
-    'place_market_order', 'modify_position',
+    # the write tools used to enter, protect and (only if protection is refused) flatten a trade
+    'place_market_order', 'modify_position', 'close_position',
 })
 
 DEFAULT_CONTRACT = 1.0
@@ -565,7 +566,10 @@ def _spec(symbol):
         trade_tick_size=point, trade_tick_value=point * contract,
         trade_contract_size=contract,
         volume_min=limit['volume_min'], volume_max=limit['volume_max'],
-        volume_step=limit['volume_step'], trade_stops_level=0, spread=0,
+        volume_step=limit['volume_step'], spread=0,
+        # the server exposes no symbol_info: the minimum stop distance is learned from
+        # the broker's own refusal (see _remember_stops_level) and is 0 until then
+        trade_stops_level=_num(stored.get('stops_level_points'), 0.0),
         currency_profit='', currency_margin='')
 
 
@@ -747,6 +751,73 @@ def _open_tickets(symbol):
         return set()
 
 
+def _attach_stops(ticket, sl, tp):
+    """Attach SL/TP to a filled position and read the broker's real answer.
+
+    modify_position always answers "Modify position N success ..." in its message; the
+    OrderSendResult the broker actually returned is in the data block, so a refusal such
+    as 10016 Invalid stops has to be read from there - exactly like place_market_order.
+    """
+    values = {}
+    if _num(sl) > 0:
+        values['stop_loss'] = float(_num(sl))
+    if _num(tp) > 0:
+        values['take_profit'] = float(_num(tp))
+    if not values:
+        return {'ok': False, 'retcode': TRADE_RETCODE_INVALID_STOPS,
+                'comment': 'no stop loss or take profit in the request'}
+    try:
+        answer = _payload(_call('modify_position', id=int(ticket), **values))
+    except Exception as exc:                               # noqa: BLE001 - reported to the caller
+        return {'ok': False, 'retcode': TRADE_RETCODE_ERROR, 'comment': reason(exc)}
+    message = str(answer.get('message') or '')
+    retcode, broker = _refusal_of(answer, message)
+    if answer.get('error'):
+        return {'ok': False, 'retcode': retcode or TRADE_RETCODE_ERROR,
+                'comment': broker or message or 'the MCP server refused the SL/TP change'}
+    if retcode and retcode not in (TRADE_RETCODE_DONE, TRADE_RETCODE_PLACED):
+        return {'ok': False, 'retcode': retcode, 'comment': broker or message}
+    return {'ok': True, 'retcode': retcode or TRADE_RETCODE_DONE, 'comment': broker}
+
+
+def _remember_stops_level(symbol, sl, tp, side):
+    """Learn the broker's minimum stop distance from the refusal it just gave.
+
+    The server exposes no symbol_info, so SYMBOL_TRADE_STOPS_LEVEL cannot be read.  A
+    refused level was, by definition, closer than the broker allows, so requiring at
+    least that distance for this symbol can never reject a level the broker accepts.
+    """
+    try:
+        quote = _quote(symbol)
+        reference = quote['ask'] if str(side).upper() == 'SELL' else quote['bid']
+        point = round(10.0 ** -_digits(symbol, quote), 12)
+        gaps = [abs(reference - float(level)) for level in (sl, tp) if _num(level) > 0]
+        if reference <= 0 or point <= 0 or not gaps:
+            return
+        points = int(math.ceil(min(gaps) / point - 1e-9))
+        cache = _load_specs()
+        entry = dict(cache.get(symbol) or {})
+        if points > _num(entry.get('stops_level_points'), 0):
+            entry['stops_level_points'] = points
+            cache[symbol] = entry
+            _save_specs()
+    except Exception:                                      # noqa: BLE001 - a hint, never fatal
+        pass
+
+
+def close_position(ticket):
+    """Close a position by ticket (used only when the broker refused its SL/TP)."""
+    answer = _payload(_call('close_position', id=int(ticket)))
+    message = str(answer.get('message') or '')
+    retcode, broker = _refusal_of(answer, message)
+    if answer.get('error'):
+        raise RuntimeError(message or 'the MCP server refused to close the position')
+    if retcode and retcode not in (TRADE_RETCODE_DONE, TRADE_RETCODE_PLACED):
+        raise RuntimeError('the broker refused to close it (retcode %d%s)'
+                           % (retcode, ', ' + broker if broker else ''))
+    return True
+
+
 def _send_deal(req):
     symbol = str(req.get('symbol') or '')
     volume = float(_num(req.get('volume')))
@@ -784,12 +855,15 @@ def _send_deal(req):
                           message or 'no message'),
                        price=price, volume=volume)
     if sl or tp:
-        try:
-            _call('modify_position', id=int(ticket), stop_loss=float(sl), take_profit=float(tp))
-        except Exception as exc:                           # noqa: BLE001 - reported below
-            return _result(TRADE_RETCODE_ERROR,
-                           'filled (%s) but attaching SL/TP failed: %s' % (message, reason(exc)),
-                           order=ticket, price=price, volume=volume)
+        attached = _attach_stops(ticket, sl, tp)
+        if not attached['ok']:
+            # The deal itself is done, so the result stays DONE: execution.send re-reads
+            # the position, sees the missing stop and either attaches it or flattens it.
+            if attached['retcode'] == TRADE_RETCODE_INVALID_STOPS:
+                _remember_stops_level(symbol, sl, tp, side)
+            message = ('%s; attaching SL/TP was refused (retcode %d%s)'
+                       % (message, attached['retcode'],
+                          ', ' + attached['comment'] if attached['comment'] else ''))
     position = None
     for attempt in range(6):
         try:
@@ -809,16 +883,10 @@ def _send_deal(req):
 
 def _send_sltp(req):
     ticket = int(_num(req.get('position') or req.get('ticket')))
-    values = {}
-    if _num(req.get('sl')) > 0:
-        values['stop_loss'] = float(_num(req.get('sl')))
-    if _num(req.get('tp')) > 0:
-        values['take_profit'] = float(_num(req.get('tp')))
-    answer = _payload(_call('modify_position', id=ticket, **values))
-    message = str(answer.get('message') or '')
-    if answer.get('error'):
-        return _result(TRADE_RETCODE_ERROR, message or 'the MCP server refused the SL/TP change', order=ticket)
-    return _result(TRADE_RETCODE_DONE, message, order=ticket)
+    attached = _attach_stops(ticket, _num(req.get('sl')), _num(req.get('tp')))
+    if not attached['ok']:
+        return _result(attached['retcode'], attached['comment'] or 'the SL/TP change was refused', order=ticket)
+    return _result(TRADE_RETCODE_DONE, attached['comment'], order=ticket)
 
 
 def order_send(request):

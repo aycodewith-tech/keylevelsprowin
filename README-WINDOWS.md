@@ -91,6 +91,16 @@ Everything below is the only functional difference from the macOS reference copy
 * **Run Windows.cmd** runs the preflight on a normal (no-argument) launch. Argument
   runs such as --check are passed straight to app.py unchanged.
 * **test_windows_e2e.py** - a 7-test end-to-end run of the Windows path (see below).
+* **Broker minimum stop distance (shared fix, also in the reference copy).** The local
+  MetaTrader5 bindings send SL/TP inside the market order, so the broker rejects the whole
+  order when a level is too close (10016 Invalid stops) - nothing is left open. The fix
+  matters on the ARIA MCP link, where SL/TP are attached after the fill: trading.build now
+  refuses a ticket that sits inside SYMBOL_TRADE_STOPS_LEVEL (measured from the Bid for a
+  BUY and the Ask for a SELL, exactly how MT5 checks it), the answer of modify_position is
+  read from its data block, and a filled position whose stop is still refused is flattened
+  by execution.send instead of being left unprotected. On Windows the same pre-check runs
+  against the real symbol_info().trade_stops_level, so the refusal is shown in the ticket
+  instead of coming back from the broker.
 
 Nothing else was touched: the detectors, ticket maths, risk gate, order sender, auto
 trader, alert rules and the whole dashboard are byte-for-byte the reference code.

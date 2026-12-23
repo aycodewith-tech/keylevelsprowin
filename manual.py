@@ -66,6 +66,7 @@ def order(desk, symbol, side, lots, sl, tp, send=False):
         if tick is None:
             return {'ok': False, 'reasons': ['No tick available for %s' % symbol]}
         price = float(tick.ask if side == 'BUY' else tick.bid)
+        info = dict(info, bid=float(getattr(tick, 'bid', 0) or 0), ask=float(getattr(tick, 'ask', 0) or 0))
         distance = abs(price - sl)
         rr = (abs(tp - price) / distance) if distance else 0.0
         hit = {'pattern': PATTERN, 'side': 'bullish' if side == 'BUY' else 'bearish',
