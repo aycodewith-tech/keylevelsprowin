@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>AYTRADES KEYLEVELS</title>
+<style>
+:root{color-scheme:dark;--bg:#0a1019;--panel:#121c2c;--panel2:#152238;--line:#243450;--text:#eef4ff;--muted:#93a6c4;--mint:#6df3ca;--red:#ff9caf;--gold:#ffce87;--blue:#8ab9ff;font:15px/1.55 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}
+*{box-sizing:border-box}
+body{margin:0;color:var(--text);background:radial-gradient(1100px 520px at 10% -10%,#1b3150 0,transparent 70%),var(--bg)}
+h1,h2,h3,p{margin:0}
+h1{font-size:24px;letter-spacing:-.035em}
+h2{font-size:23px;letter-spacing:-.03em}
+h3{font-size:17px;letter-spacing:-.01em}
+small,.muted{color:var(--muted)}
+.app{display:grid;grid-template-columns:266px minmax(0,1fr);min-height:100vh}
+.side{position:sticky;top:0;align-self:start;height:100vh;display:flex;flex-direction:column;gap:18px;padding:22px 15px;border-right:1px solid var(--line);background:linear-gradient(180deg,rgba(22,36,58,.94),rgba(9,15,24,.97))}
+.brand{display:flex;align-items:center;gap:12px;padding:2px 6px 0}
+.mark{display:grid;place-items:center;width:46px;height:46px;border-radius:14px;background:linear-gradient(145deg,#b0ffde,#53c7e9);color:#092334;font-weight:900;letter-spacing:-.12em;font-size:20px;padding-right:3px}
+.brand h1{font-size:17px;line-height:1.15;letter-spacing:-.02em}
+.eyebrow{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);font-weight:750}
+nav{display:flex;flex-direction:column;gap:4px;flex:1 1 auto;overflow:auto;margin-top:4px}
+nav button[role=tab]{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:11px 14px;border-radius:11px;border:1px solid transparent;background:transparent;color:var(--muted);font-weight:650}
+nav button[role=tab]:hover{background:#17263d;color:var(--text)}
+nav button[role=tab][aria-selected="true"]{background:linear-gradient(90deg,#1e3c5a,#15263c);border-color:#3f6f9a;color:#eaf6ff;box-shadow:inset 3px 0 0 #6df3ca}
+.sidefoot{display:flex;flex-direction:column;gap:8px;padding:14px 6px 0;border-top:1px solid var(--line);font-size:12px}
+.main{min-width:0;padding:26px clamp(18px,2.4vw,42px) 54px}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+.bar,.heading,.metric{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.panel{background:linear-gradient(180deg,#16243a,#121c2c);border:1px solid var(--line);border-radius:18px;padding:22px 24px;margin:18px 0}
+.hero{background:linear-gradient(110deg,#17293f,#111c2c);border:1px solid var(--line);border-radius:18px;padding:20px 24px;margin-bottom:16px}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(232px,1fr));gap:14px;margin:14px 0 4px}
+.card{background:#15223a;border:1px solid var(--line);border-radius:14px;padding:16px 18px;min-width:0}
+.value{font-size:28px;font-weight:760;font-variant-numeric:tabular-nums;letter-spacing:-.04em}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:14px;margin:18px 0}
+.step{border-top:3px solid var(--blue);display:flex;flex-direction:column;gap:6px}
+.step .value{font-size:22px}
+.step:nth-child(2){border-top-color:#a99bff}
+.step:nth-child(3){border-top-color:#6de4cb}
+.step:nth-child(4){border-top-color:#ffba88}
+.step:nth-child(5){border-top-color:#8ab9ff}
+.step:nth-child(6){border-top-color:#ff9caf}
+.step:nth-child(7){border-top-color:#b0ffde}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tablebox{overflow:auto;max-height:min(76vh,820px);margin-top:14px;border:1px solid var(--line);border-radius:12px;background:#101a2a}
+table{width:100%;border-collapse:collapse;text-align:left;font-variant-numeric:tabular-nums;font-size:14px}
+th,td{padding:11px 12px;border-bottom:1px solid #1d2b44;vertical-align:top}
+tbody tr:hover{background:#132031}
+th{position:sticky;top:0;background:#13202f;z-index:1;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.09em}
+#matrix table{min-width:1220px}
+#matrix td{min-width:152px}
+#matrix td:first-child,#matrix th:first-child{position:sticky;left:0;background:#101a2a;z-index:2;min-width:210px;font-weight:700;box-shadow:1px 0 0 var(--line)}
+#matrix th:first-child{z-index:3;background:#13202f}
+td .tag{margin:0 4px 4px 0}
+button,select,input,textarea{font:inherit;color:inherit;background:#1b2a41;border:1px solid #33486a;border-radius:10px;padding:9px 13px}
+button{cursor:pointer;font-weight:650}
+button:hover{background:#263b5a}
+button:disabled{opacity:.55;cursor:default}
+button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.primary{background:#7ff0cd;color:#08251d;border-color:transparent}
+.primary:hover{background:#a9ffe4}
+.accent{background:#ffce87;color:#2a1a02;border-color:transparent}
+.accent:hover{background:#ffe2b3}
+.pill,.tag{display:inline-block;border-radius:30px;background:#1c2d46;padding:4px 10px;font-size:12px;color:#c3d4ef;white-space:nowrap}
+.good,.bullish{color:var(--mint)}
+.bad,.bearish{color:var(--red)}
+.warn{color:var(--gold)}
+[hidden]{display:none!important}
+details summary{cursor:pointer;font-weight:700}
+details p{margin:.5em 0}
+dl{margin:12px 0 0}
+dt{font-weight:700}
+dd{margin:0 0 10px;color:var(--muted)}
+label{display:block;font-weight:650;margin:12px 0 5px}
+textarea{width:min(100%,620px);display:block}
+#errors{white-space:pre-wrap;margin-top:10px}
+#transport{margin-top:8px}
+.foot{margin:20px 0 0}
+.mini{font-size:12px;padding:4px 10px;border-radius:8px;margin:0 6px 4px 0}
+.mini.on{background:#1e4a3a;border-color:#2f8f6b;color:#b9ffe0}
+.mini.off{background:#4a2530;border-color:#8f3f52;color:#ffc2cf}
+.iconbtn{padding:2px 9px;font-size:14px;line-height:1.45;border-radius:8px;background:#182740;border-color:#2f4a6d;margin-right:4px}
+.iconbtn:hover{background:#25405f}
+.trade{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px 16px;margin-top:12px}
+.trade label{margin:0 0 5px}
+.trade input,.trade select{width:100%}
+.ticketbox{margin-top:14px}
+.reasons{margin:8px 0 0;padding-left:18px;color:var(--gold)}
+.modal{position:fixed;inset:0;display:grid;place-items:center;background:rgba(3,8,16,.78);z-index:60;padding:22px}
+.modalcard{width:min(840px,100%);max-height:90vh;overflow:auto;background:linear-gradient(180deg,#16233a,#111a2a);border:1px solid #3a5a80;border-radius:18px;padding:20px 24px;box-shadow:0 30px 80px rgba(0,0,0,.6)}
+.modalcard.wide{width:min(1180px,100%)}
+.modalhead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:6px}
+.x{background:transparent;border-color:#3a4f6b;line-height:1;padding:6px 11px}
+.autoGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:14px}
+.checks{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px}
+.checks label{display:flex;align-items:center;gap:6px;margin:0;font-weight:500;font-size:12px;color:var(--muted)}
+.jgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:14px}
+.jgrid .value{font-size:23px}
+.inline{display:flex;align-items:center;gap:8px;font-weight:650;margin:0}
+.manual{border:1px solid #3c5f86;border-radius:14px;padding:18px 20px;margin-top:16px;background:linear-gradient(180deg,#16273e,#131f31)}
+.chartwrap{min-height:140px;display:grid;place-items:center;margin-top:10px}
+#chartImg{display:block;width:100%;height:auto;border-radius:12px;border:1px solid var(--line);background:#0d1420}
+.adjust{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px 16px;margin-top:14px}
+.adjust label{margin:0 0 5px}
+.adjust input{width:100%}
+/* ---- Chart section ---- */
+.chartbar{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-top:14px}
+.chartbar label{margin:0 0 5px}
+.chartbar select{min-width:220px}
+.tfgroup{display:flex;gap:6px;flex-wrap:wrap}
+.tfbtn{padding:8px 13px;border-radius:9px;background:#16243a;border:1px solid #2c4160;font-weight:700;letter-spacing:.02em}
+.tfbtn:hover{background:#1e3050}
+.tfbtn.on{background:linear-gradient(180deg,#2d6b58,#1d4d40);border-color:#4fd1a8;color:#d8fff2}
+.toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:14px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:#101a2a}
+.tool{background:#182740;border:1px solid #2f4a6d;padding:7px 12px;font-size:13px}
+.tool:hover{background:#22395a}
+.tool.on{background:#1e3c5a;border-color:#5ea0d8;color:#eaf6ff;box-shadow:inset 0 -2px 0 #6df3ca}
+.toolbar .sep{width:1px;height:22px;background:var(--line);display:inline-block}
+.ohlcbar{margin-top:12px;font-variant-numeric:tabular-nums;font-size:13px;color:var(--muted);min-height:20px}
+.chartbox{margin-top:10px;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#0d1420}
+#chartCanvas{display:block;width:100%;height:min(62vh,560px);min-height:380px;cursor:crosshair}
+/* ---- Scanner: more breathing room between the pair rows ---- */
+.hits{display:flex;flex-wrap:wrap;gap:8px 10px}
+.hit{display:inline-flex;align-items:center;gap:6px;padding:4px 8px 4px 4px;border:1px solid #22344f;border-radius:11px;background:#0f1a2b}
+.hit .tag{margin:0}
+.hit .mini{margin:0;padding:3px 9px}
+
+#matrix table{min-width:1340px}
+#matrix th,#matrix td{padding:15px 17px;min-width:200px}
+#matrix td{line-height:1.55}
+#matrix tbody tr:nth-child(even) td{background:#0e1826}
+#matrix tbody tr:hover td{background:#13243a}
+#matrix td .tag{margin:0 6px 6px 0}
+#matrix td small{display:block;margin-top:4px;line-height:1.5}
+#matrix th{font-size:11.5px;letter-spacing:.12em}
+@media(max-width:1080px){.app{grid-template-columns:1fr}.side{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line)}nav{flex-direction:row;flex-wrap:wrap}nav button[role=tab]{width:auto}.sidefoot{flex-direction:row;align-items:center;flex-wrap:wrap}}
+</style></head><body>
+<div class="app">
+<aside class="side">
+  <div class="brand"><div class="mark" aria-hidden="true">AY</div><div><div class="eyebrow">MT5 desk</div><h1>AYTRADES<br>KEYLEVELS</h1></div></div>
+  <nav role="tablist" aria-label="Dashboard sections">
+    <button role="tab" id="tab-scanner" aria-controls="scanner" aria-selected="true">&#9638; Scanner</button>
+    <button role="tab" id="tab-chart" aria-controls="chartSection" aria-selected="false">&#128200; Chart</button>
+    <button role="tab" id="tab-trade" aria-controls="trade" aria-selected="false">&#9678; Trade entry</button>
+    <button role="tab" id="tab-auto" aria-controls="auto" aria-selected="false">&#9889; Auto signal</button>
+    <button role="tab" id="tab-journal" aria-controls="journal" aria-selected="false">&#9636; Journal</button>
+    <button role="tab" id="tab-connection" aria-controls="connectionPanel" aria-selected="false">&#8644; Connection</button>
+    <button role="tab" id="tab-trades" aria-controls="trades" aria-selected="false">&#9650; Open trades</button>
+    <button role="tab" id="tab-history" aria-controls="history" aria-selected="false">&#9201; History</button>
+    <button role="tab" id="tab-alerts" aria-controls="alerts" aria-selected="false">&#128276; Alerts</button>
+    <button role="tab" id="tab-settings" aria-controls="settings" aria-selected="false">&#9881; Settings</button>
+  </nav>
+  <div class="sidefoot"><small id="runtime">Detecting device…</small><small>reads MT5 · orders leave only when you press SEND ORDER / ENTER NOW · UTC</small></div>
+</aside>
+<main class="main">
+<header class="topbar">
+  <div><div class="eyebrow">Signal generator and execution</div><h1>Dashboard</h1></div>
+  <div class="bar"><span class="pill" id="connection">Connecting</span><small id="asof">Waiting for first scan</small><button class="primary" id="scan">Scan now</button></div>
+</header>
+<section class="hero" aria-label="Alert controls"><div class="heading"><div><div class="eyebrow">Signal alerts</div><h2 id="alarm" aria-live="polite">No unacknowledged alerts</h2><p class="muted" id="alarmDetail">New closed-candle candidates repeat every few seconds until snoozed or acknowledged.</p></div><div class="bar"><select id="duration" aria-label="Snooze duration"><option value="5">5 min</option><option value="15" selected>15 min</option><option value="30">30 min</option><option value="60">60 min</option></select><button id="snooze">Snooze</button><button id="resume" hidden>Resume sound</button><button id="ack">Acknowledge all</button><button id="test">Test sound</button></div></div><p id="transport" class="muted" role="status"></p></section>
+<section class="metrics" id="metrics" aria-label="MT5 account metrics"></section>
+<section class="panel" id="scanner" role="tabpanel" aria-labelledby="tab-scanner"><div class="heading"><div><div class="eyebrow" id="stepCount">Seven independent steps</div><h2>Signal matrix</h2><p class="muted" id="scannerNote">Latest closed candle per timeframe. Switch any step off and it disappears from the scanner and the signal generator. The chart icon on a step or a cell opens the live MT5 chart for that timeframe.</p></div><span class="pill" id="scope">Waiting for MT5</span></div><div class="steps" id="steps"></div><div class="row" id="offSteps" hidden></div><div class="tablebox" id="matrix"></div><details class="foot"><summary>Pattern definitions and scan behavior</summary><p class="muted">The saved KeyLevels strategy names these patterns but does not specify exact thresholds. These are explicit automated interpretations. The scan is independent by step, not a seven-step trade entry sequence. First observation establishes a baseline without ringing. Only the latest closed candle is scanned; alerts are not backfilled for missed candles.</p><dl id="rules"></dl></details></section>
+<section class="panel" id="chartSection" role="tabpanel" aria-labelledby="tab-chart" hidden>
+<div class="heading"><div><div class="eyebrow">Live MT5 charting</div><h2>Chart</h2><p class="muted">Candles straight from MetaTrader 5, pulled again every second while this tab is open. Switch the pair and the timeframe, draw on the chart and watch the countdown to the candle close.</p></div><div class="bar"><span class="pill" id="chartLive">Idle</span><span class="pill" id="chartCountdown">—</span></div></div>
+<div class="chartbar"><div><label for="chartSymbol">Pair</label><select id="chartSymbol" aria-label="Chart pair"></select></div><div><label>Timeframe</label><div class="tfgroup" id="chartFrames" role="group" aria-label="Chart timeframe"></div></div><div><label for="chartBars">Candles</label><select id="chartBars"><option value="120">120</option><option value="240" selected>240</option><option value="400">400</option><option value="800">800</option></select></div><div><label>&nbsp;</label><button id="chartFit" type="button">Reset view</button></div></div>
+<div class="toolbar" id="chartTools" role="toolbar" aria-label="Charting tools"><button type="button" class="tool on" data-tool="cursor">&#10021; Crosshair</button><button type="button" class="tool" data-tool="trend">&#9585; Trend line</button><button type="button" class="tool" data-tool="hline">&#9473; Horizontal</button><button type="button" class="tool" data-tool="rect">&#9647; Zone</button><button type="button" class="tool" data-tool="fib">&#8801; Fibonacci</button><span class="sep"></span><button type="button" id="chartUndo">Undo</button><button type="button" id="chartClear">Clear drawings</button><span class="muted" id="chartHint"></span></div>
+<div class="ohlcbar" id="chartReadout">Waiting for candles…</div>
+<div class="chartbox"><canvas id="chartCanvas" aria-label="Live MetaTrader 5 candlestick chart"></canvas></div>
+<p class="muted" id="chartMsg" role="status"></p>
+</section>
+<section class="panel" id="trade" role="tabpanel" aria-labelledby="tab-trade" hidden><div class="heading"><div><div class="eyebrow">Signal ticket and manual entry</div><h2>Trade entry</h2><p class="muted">Entry, stop and target are priced from the live MT5 quote. Nothing is sent until you type the lot size, tick the confirm box and press SEND ORDER / ENTER NOW.</p></div></div>
+<div class="manual"><div class="eyebrow">Enter now</div><h3>Enter at market — even when price has left the signal zone</h3><p class="muted">Pick the symbol and side, type the lot size and the stop loss and take profit you want. <strong>ENTER NOW</strong> sends a market order at the live MT5 price with exactly those levels. The same risk gate still applies: risk % ceiling, minimum R:R, take profit ceiling, lot cap, max open, trades per day/hour, cooldown, daily-loss and drawdown stops.</p>
+<div class="trade" id="enterGrid"><div><label for="enterSymbol">Symbol</label><input id="enterSymbol" list="brokerSymbols" placeholder="e.g. Volatility 75 Index" autocomplete="off"></div><div><label for="enterSide">Side</label><select id="enterSide"><option value="BUY">BUY</option><option value="SELL">SELL</option></select></div><div><label for="enterLots">Lot size</label><input id="enterLots" type="number" min="0.01" step="0.01" placeholder="e.g. 0.05"></div><div><label for="enterSl">Stop loss price</label><input id="enterSl" type="number" step="any" placeholder="price"></div><div><label for="enterTp">Take profit price</label><input id="enterTp" type="number" step="any" placeholder="price"></div></div>
+<div class="bar" style="justify-content:flex-start;margin-top:14px"><label class="inline"><input type="checkbox" id="enterConfirm"> I confirm this market order</label><button id="enterPreview" type="button">Price it</button><button class="primary" id="enterNow" type="button">ENTER NOW</button><span class="muted" id="enterMessage" role="status"></span></div><div class="tablebox" id="enterTable"></div></div>
+<h3 class="foot">Risk and target settings</h3><div class="trade" id="tradeGrid"></div><div class="bar" style="justify-content:flex-start;margin-top:12px"><button class="primary" id="saveTrade">Save trade settings</button><span class="muted" id="tradeMessage" role="status"></span></div>
+<h3 class="foot">Trades sent from this dashboard</h3><div class="tablebox" id="tradeLog"></div></section>
+<section class="panel" id="trades" role="tabpanel" aria-labelledby="tab-trades" hidden><h2>Open positions</h2><div class="tablebox" id="positions"></div><h2 class="foot">Pending orders</h2><div class="tablebox" id="orders"></div></section>
+<section class="panel" id="history" role="tabpanel" aria-labelledby="tab-history" hidden><h2>Deal history</h2><p class="muted">Latest 500 deal records in the last 30 days. Includes broker balance events as well as fills.</p><div class="tablebox" id="deals"></div></section>
+<section class="panel" id="alerts" role="tabpanel" aria-labelledby="tab-alerts" hidden><h2>Signal alert log</h2><p class="muted">Persisted locally. Snoozing pauses the sound without clearing unacknowledged alerts. Trade now opens a ticket for that signal; the chart icon opens its live MT5 chart.</p><div class="tablebox" id="alertLog"></div>
+<h3 class="foot">Alert filters — one setting per timeframe step</h3><p class="muted">The same idea as the auto signal generator: tick the patterns that are allowed to raise an alert on each step. Anything unticked is still scanned and still shown in the matrix — it simply does not alert or ring. With the switch off every pattern alerts. Alert mode mirrors the auto generator: <b>Single step</b> lets any switched-on step alert on its own candidate; <b>Multi-step confirmation</b> only rings when every switched-on step confirms, in order, the first step before the next one, and the entry step closes the new candle.</p><div class="bar" style="justify-content:flex-start;margin-top:10px"><label class="inline"><input type="checkbox" id="alertFilterOn"> Only alert for the patterns I tick below</label><div><label for="alertMode">Alert mode</label><select id="alertMode"><option value="single">Single step — a step alerts on its own</option><option value="multi">Multi-step confirmation — every step, in order</option></select></div><button class="primary" id="saveAlerts" type="button">Save alert filters</button><span class="muted" id="alertMessage" role="status"></span></div><div class="autoGrid" id="alertGrid"></div></section>
+<section class="panel" id="settings" role="tabpanel" aria-labelledby="tab-settings" hidden><h2>Watchlist and scan settings</h2><p class="muted">Use exact MT5 symbol names, one per line (up to 32). No API key is required; keep MT5 signed in. Leave the dashboard running to scan and sound alerts.</p><label for="symbols">Watchlist</label><textarea id="symbols" rows="8"></textarea><label for="directory">Broker symbol directory</label><div class="bar" style="justify-content:flex-start"><input id="directory" list="brokerSymbols" placeholder="Search symbols"><datalist id="brokerSymbols"></datalist><button id="add">Add to watchlist</button></div><label for="interval">Seconds between scans</label><input id="interval" type="number" min="20" max="900" value="60"> <button class="primary" id="save">Save and scan</button>
+<label for="confirmMode">Signal confirmation</label><p class="muted">Closed candle: the scanner reads only bars that have finished, so a signal can never repaint. Still forming: the live bar is scanned as if it closed at the current price — faster, but the candle can still change before it closes.</p><div class="bar" style="justify-content:flex-start"><select id="confirmMode"><option value="close">Closed candle only (confirmed at candle close)</option><option value="forming">While the candle is still forming (live bar)</option></select><button class="primary" id="saveConfirm" type="button">Use this confirmation</button><span class="muted" id="confirmMessage" role="status"></span></div><p class="muted" id="settingMessage" role="status"></p></section>
+<section class="panel" id="auto" role="tabpanel" aria-labelledby="tab-auto" hidden><div class="heading"><div><div class="eyebrow">Auto signal generator</div><h2>Pick the requirement of every step</h2><p class="muted">Single step: one step is enough — only the entry step has to produce a candidate, so switching a single step on can trade. Multi-step confirmation: every switched-on step has to confirm, in order — the first step before the next one can trigger, down the chain to the entry step. A step with no box ticked accepts nothing. Detection itself is unchanged.</p></div><span class="pill" id="autoState">OFF</span></div><div class="bar" style="justify-content:flex-start;margin-top:10px"><label class="inline"><input type="checkbox" id="autoOn"> Auto signal generator ON</label><label class="inline"><input type="checkbox" id="autoTrade"> Auto-trade (send the order automatically)</label><div><label for="autoSize">Auto-trade sizing</label><select id="autoSize"><option value="lots">Lot size I type below</option><option value="risk">Risk % per trade — from Trade entry settings</option></select></div><div><label for="autoLots">Lot size for auto-trade</label><input id="autoLots" type="number" min="0.01" step="0.01" placeholder="type the lot size"></div><div><label for="autoMode">Confirmation mode</label><select id="autoMode"><option value="single">Single step — one step is enough</option><option value="multi">Multi-step confirmation — first step, then the next</option></select></div><div><label for="autoEntry">Entry timeframe step</label><select id="autoEntry"></select></div></div><p class="muted" id="autoRiskNote"></p><div class="autoGrid" id="autoGrid"></div><div class="bar" style="justify-content:flex-start;margin-top:12px"><button class="primary" id="saveAuto">Save auto settings</button><span class="muted" id="autoMessage" role="status"></span></div><h3 class="foot">Auto signals right now</h3><div class="tablebox" id="autoSignals"></div><h3 class="foot">Auto-trade log</h3><div class="tablebox" id="autoLog"></div></section>
+<section class="panel" id="journal" role="tabpanel" aria-labelledby="tab-journal" hidden><h2>Journal</h2><p class="muted">Winrate and account details computed from the MT5 deal history the scanner already reads. Nothing extra is requested from the broker.</p><div class="jgrid" id="journalCards"></div><h3 class="foot">Account details</h3><div class="tablebox" id="journalAccount"></div><h3 class="foot">By symbol</h3><div class="tablebox" id="journalSymbols"></div><h3 class="foot">By day</h3><div class="tablebox" id="journalDays"></div></section>
+<section class="panel" id="connectionPanel" role="tabpanel" aria-labelledby="tab-connection" hidden><h2>MetaTrader 5 connection</h2><p class="muted">Choose how the dashboard reaches MT5. Switching reconnects the scanner immediately; nothing is sent to the broker by connecting.</p><div class="bar" style="justify-content:flex-start;margin-top:10px"><div><label for="connMode">Connection</label><select id="connMode"><option value="auto">Auto — local terminal first, then MCP</option><option value="local">Local terminal — MetaTrader5 python API</option><option value="mcp">ARIA MCP server — metatrader</option></select></div><button class="primary" id="applyConn">Use this connection</button><span class="muted" id="connMessage" role="status"></span></div><div class="tablebox" id="connTable"></div></section>
+<p id="errors" class="warn" role="status"></p>
+<footer class="foot muted">Timestamps UTC · reads MT5 · orders leave only when you press SEND ORDER or ENTER NOW.</footer>
+</main>
+</div>
+<div class="modal" id="signalModal" role="dialog" aria-modal="true" aria-labelledby="signalTitle" hidden><div class="modalcard"><div class="modalhead"><h3 id="signalTitle">Signal</h3><button class="x" id="closeSignal" aria-label="Close the signal popup">&#10005;</button></div><div class="tablebox" id="signalTable"></div><p class="muted" id="signalNote"></p><div class="bar" style="justify-content:flex-start;margin-top:10px"><button class="primary" id="signalTrade">Trade now</button></div></div></div>
+<div class="modal" id="ticketBox" role="dialog" aria-modal="true" aria-labelledby="ticketTitle" hidden><div class="modalcard"><div class="modalhead"><div><div class="eyebrow">Trade entry popup</div><h3 id="ticketTitle">Ticket</h3><span class="pill" id="ticketState">No ticket open</span></div><button class="x" id="closeTicket" aria-label="Close the trade entry popup">&#10005;</button></div><div class="tablebox" id="ticketTable"></div><p id="ticketReasons"></p><div class="bar" style="justify-content:flex-start;margin-top:10px"><div><label for="lots">Lot size — type it</label><input id="lots" type="number" min="0.01" step="0.01" placeholder="e.g. 0.05"></div><div><label for="confirmOrder">Confirm</label><input id="confirmOrder" type="checkbox"></div><button class="primary" id="sendOrder">SEND ORDER</button></div><p class="muted" id="ticketMessage" role="status"></p><div class="adjust"><div><label for="ticketSl">Stop loss — adjust</label><input id="ticketSl" type="number" step="any"></div><div><label for="ticketTp">Take profit — adjust</label><input id="ticketTp" type="number" step="any"></div></div><p class="muted">Price left the signal zone? Change the stop and target above and press <strong>ENTER NOW</strong>: a market order goes to MT5 at the live price with exactly these levels (same risk gate, same lot size box).</p><div class="bar" style="justify-content:flex-start;margin-top:10px"><button class="accent" id="ticketEnterNow" type="button">ENTER NOW</button></div></div></div>
+<div class="modal" id="chartModal" role="dialog" aria-modal="true" aria-labelledby="chartTitle" hidden><div class="modalcard wide"><div class="modalhead"><div><div class="eyebrow">Live MT5 chart</div><h3 id="chartTitle">Chart</h3></div><button class="x" id="closeChart" aria-label="Close the chart popup">&#10005;</button></div><p class="muted" id="chartNote">Fetching the live chart from MetaTrader 5…</p><div class="chartwrap"><img id="chartImg" alt="MetaTrader 5 chart"></div><div class="bar" style="justify-content:flex-start;margin-top:12px"><button id="chartRefresh" type="button">Refresh chart</button><button id="chartTab" type="button">Open in Chart tab</button><button class="primary" id="chartTrade" type="button">Trade now</button></div></div></div>
+<script src="dashboard.js"></script>
+<script src="trade.js"></script>
+<script src="panel.js"></script>
+<script src="chart.js"></script>
+<script src="enter.js"></script>
+<script src="chartpro.js"></script>
+</body></html>

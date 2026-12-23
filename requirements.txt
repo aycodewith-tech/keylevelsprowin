@@ -1,0 +1,6 @@
+# macOS: the MetaTrader5 wheel is Windows-only and is skipped by its marker; there the app
+# reads and trades through the ARIA `metatrader` stdio MCP server instead (mcp_mt5.py).
+pywebview==6.2.1
+mcp==2.3.0
+MetaTrader5>=5.0.45,<6; sys_platform == "win32"
+Pillow>=10.1.0
