@@ -38,6 +38,7 @@ import io
 import json
 import os
 from pathlib import Path
+import re
 import statistics
 import sys
 import threading
@@ -56,12 +57,29 @@ ORDER_FILLING_FOK = 0
 ORDER_FILLING_IOC = 1
 ORDER_FILLING_RETURN = 2
 TRADE_RETCODE_DONE = 10009
-TRADE_RETCODE_ERROR = 10004
+TRADE_RETCODE_ERROR = 10011           # MT5 "error processing request" (10004 is REQUOTE)
+TRADE_RETCODE_REQUOTE = 10004
+TRADE_RETCODE_TIMEOUT = 10012
 TRADE_RETCODE_INVALID = 10013
 TRADE_RETCODE_INVALID_VOLUME = 10014
 TRADE_RETCODE_INVALID_PRICE = 10015
 TRADE_RETCODE_INVALID_STOPS = 10016
+TRADE_RETCODE_MARKET_CLOSED = 10018
+TRADE_RETCODE_NO_MONEY = 10019
+TRADE_RETCODE_PRICE_OFF = 10020
+TRADE_RETCODE_PRICE_CHANGED = 10021
+TRADE_RETCODE_CLIENT_DISABLES_AT = 10027
+TRADE_RETCODE_INVALID_FILL = 10030
+TRADE_RETCODE_CONNECTION = 10031
 TRADE_RETCODE_PLACED = 10008
+
+# A refusal with one of these retcodes means the quote moved and nothing was executed:
+# the order can be sent again as-is.
+RETRY_RETCODES = frozenset({TRADE_RETCODE_REQUOTE, TRADE_RETCODE_PRICE_OFF, TRADE_RETCODE_PRICE_CHANGED})
+# The MCP server drops the broker retcode from its answer, so a refusal that carries no
+# ticket also gets a couple of retries - but only after proving no position was opened.
+ORDER_ATTEMPTS = 3
+ORDER_RETRY_DELAY = 0.35
 
 # The MCP server speaks timeframe names; the app asks for TIMEFRAME_<frame>.
 TIMEFRAME_M1 = 'M1'
@@ -691,20 +709,79 @@ def _payload(out):
     return out if isinstance(out, dict) else {'error': False, 'message': str(out)}
 
 
+def _refusal_of(answer, message=''):
+    """(retcode, broker comment) out of an MCP answer: the data block first, then the text.
+
+    The server hands back the raw MT5 OrderSendResult - a dict, or the tuple
+    (retcode, deal, order, volume, price, bid, ask, comment, ...) - even though its own
+    message line always says "success".
+    """
+    data = answer.get('data') if isinstance(answer, dict) else None
+    code, comment = 0, ''
+    if isinstance(data, dict):
+        code = data.get('retcode') or 0
+        comment = str(data.get('comment') or '')
+    elif isinstance(data, (list, tuple)) and data and isinstance(data[0], (int, float)):
+        code = data[0]
+        comment = str(data[7] or '') if len(data) > 7 else ''
+    if not code:
+        match = re.search(r'retcode\D{0,4}(\d{2,6})', message or '', re.I)
+        code = match.group(1) if match else 0
+    try:
+        code = int(code or 0)
+    except (TypeError, ValueError):
+        code = 0
+    return code, comment if isinstance(comment, str) else str(comment)
+
+
+def _retcode_of(answer, message=''):
+    """Just the MT5 retcode buried in an MCP answer (0 when there is none)."""
+    return _refusal_of(answer, message)[0]
+
+
+def _open_tickets(symbol):
+    """Tickets of the positions open on this symbol right now (never raises)."""
+    try:
+        return {p.ticket for p in positions_get() if getattr(p, 'symbol', '') == symbol}
+    except Exception:                                      # noqa: BLE001
+        return set()
+
+
 def _send_deal(req):
     symbol = str(req.get('symbol') or '')
     volume = float(_num(req.get('volume')))
     side = 'BUY' if int(_num(req.get('type'))) == ORDER_TYPE_BUY else 'SELL'
     sl, tp = _num(req.get('sl')), _num(req.get('tp'))
-    answer = _payload(_call('place_market_order', symbol=symbol, volume=volume, type=side))
-    message = str(answer.get('message') or '')
-    if answer.get('error'):
-        return _result(TRADE_RETCODE_ERROR, message or 'the MCP server refused the order', volume=volume)
-    ticket = _ticket_from(message)
-    price = _price_from(message)
-    if not ticket:
+    before = _open_tickets(symbol)
+    message, ticket, price, retcode, broker = '', 0, 0.0, 0, ''
+    for attempt in range(ORDER_ATTEMPTS):
+        if attempt:
+            time.sleep(ORDER_RETRY_DELAY * attempt)
+        answer = _payload(_call('place_market_order', symbol=symbol, volume=volume, type=side))
+        message = str(answer.get('message') or '')
+        retcode, broker = _refusal_of(answer, message)
+        if answer.get('error'):
+            if retcode in RETRY_RETCODES and attempt + 1 < ORDER_ATTEMPTS:
+                continue
+            return _result(TRADE_RETCODE_ERROR, message or 'the MCP server refused the order', volume=volume)
+        ticket = _ticket_from(message)
+        price = _price_from(message)
+        if ticket:
+            break
+        # No ticket in the answer: normally nothing was sent, but look for a position
+        # that appeared anyway before deciding whether a retry is safe.
+        opened = sorted(_open_tickets(symbol) - before)
+        if opened:
+            ticket = opened[0]
+            break
+        if (not retcode or retcode in RETRY_RETCODES) and attempt + 1 < ORDER_ATTEMPTS:
+            continue
+        refused = ('the broker refused it (retcode %d%s); ' % (retcode, ', ' + broker if broker else '')
+                   if retcode else '')
         return _result(TRADE_RETCODE_ERROR,
-                       'the MCP server returned no position ticket: %s' % (message or 'no message'),
+                       '%sthe MCP server returned no position ticket%s: %s'
+                       % (refused, (' after %d attempts' % (attempt + 1)) if attempt else '',
+                          message or 'no message'),
                        price=price, volume=volume)
     if sl or tp:
         try:

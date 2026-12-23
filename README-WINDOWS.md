@@ -107,6 +107,11 @@ Same rules as the macOS build:
   0.01 lot can risk more than your ceiling, and the gate will refuse the order and say
   why in the Auto-trade log. That is the setting, not a bug.
 * Auto-trade only runs while the dashboard window is open.
+* **One-click escape from a multi-step block** (Auto tab): when Multi-step confirmation is on and a
+  switched-on step has nothing ticked, that step can never confirm and nothing fires. The note now says
+  exactly that ("Multi-step confirmation is ON and nothing is ticked for ...") and a **Use single step
+  instead** button sits next to it; one click saves Confirmation mode = Single step, which is what the
+  saved settings had been left on (multi) when the Auto tab kept asking for the Daily and H4 steps.
 
 8. How this build was verified, and what is NOT verified
 --------------------------------------------------------

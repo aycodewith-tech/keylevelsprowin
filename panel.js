@@ -144,8 +144,9 @@ function renderAuto(a, s) {
     ? 'risk % per trade — every auto order is sized from the Trade entry risk settings: ' + (a.risk_pct ?? '—') + '% of equity per trade (ceiling ' + (a.max_risk_pct ?? '—') + '%), stop, target R:R, lot cap and the rest of the gate come from the same panel.'
     : 'the lot size typed above is used as-is; the Trade entry risk gate still applies.')
     + (!blocked.length ? '' : multi
-      ? '  ⚠ No pattern ticked for ' + blocked.join(', ') + ' — that step can never be satisfied, so no auto signal can fire until you tick a pattern or switch the step off.'
+      ? '  ⚠ Multi-step confirmation is ON and nothing is ticked for ' + blocked.join(', ') + ' — in this mode every switched-on step has to be ticked, so that step can never confirm and no auto signal can fire. Tick a pattern for it, switch the step off, or press "Use single step instead".'
       : '  ⚠ No pattern ticked for the entry step ' + blocked.join(', ') + ' — it can never be satisfied, so no auto signal can fire until you tick one of its patterns or pick another entry step.');
+  $('autoFix').hidden = !(multi && blocked.length);
   table('autoSignals', ['Symbol', 'Side', 'Entry step', 'Pattern', 'Level', 'Stop', 'Closed candle', 'Steps aligned', ''],
     (a.signals || []).map(x => {
       const b = el('button', 'Trade now', 'mini');
@@ -170,6 +171,9 @@ $('saveAuto').onclick = async () => {
     await poll();
   } catch (e) { $('autoMessage').textContent = String(e); }
 };
+
+/* One click out of a multi-step block: the same save the button below does, with mode = single. */
+$('autoToSingle').onclick = () => { $('autoMode').value = 'single'; $('saveAuto').click(); };
 
 /* ----------------------------------------------------------------- journal */
 function journalCards(j) {
@@ -355,7 +359,7 @@ function renderAlertFilter(s) {
     : ' Filter is OFF — every candidate on every switched-on step raises an alert, the original behaviour. Tick the switch above and pick patterns per step to narrow it.';
   if (a.filter && silent.length) {
     line += (multi
-      ? '  ⚠ Nothing ticked for ' + silent.join(', ') + ' — the chain can never complete until you tick a pattern for those steps (or switch the filter off).'
+      ? '  ⚠ Nothing ticked for ' + silent.join(', ') + ' — the multi-step chain can never complete until you tick a pattern for those steps (or switch the filter off, or choose Single step).'
       : '  ⚠ Nothing ticked for ' + silent.join(', ') + ' — those steps will never alert until you tick a pattern (or switch the filter off).');
   }
   $('alertState').textContent = line;

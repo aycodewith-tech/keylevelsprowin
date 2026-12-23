@@ -193,9 +193,9 @@ class OrderTests(Base):
         self.assertEqual(sent.order, self.bridge.ticket)
         self.assertAlmostEqual(sent.price, 100.05)
         names = [c[0] for c in self.bridge.calls]
-        self.assertEqual(names, ['place_market_order', 'modify_position', 'get_all_positions'])
-        self.assertEqual(self.bridge.calls[0][1], {'symbol': SYMBOL, 'volume': 0.1, 'type': 'BUY'})
-        self.assertEqual(self.bridge.calls[1][1], {'id': self.bridge.ticket, 'stop_loss': 95.0, 'take_profit': 115.0})
+        self.assertEqual(names, ['get_all_positions', 'place_market_order', 'modify_position', 'get_all_positions'])
+        self.assertEqual(self.bridge.calls[1][1], {'symbol': SYMBOL, 'volume': 0.1, 'type': 'BUY'})
+        self.assertEqual(self.bridge.calls[2][1], {'id': self.bridge.ticket, 'stop_loss': 95.0, 'take_profit': 115.0})
         pos = mcp_mt5.positions_get()[0]
         self.assertEqual((pos.sl, pos.tp), (95.0, 115.0))
 
@@ -203,7 +203,8 @@ class OrderTests(Base):
         sent = mcp_mt5.order_send({'action': mcp_mt5.TRADE_ACTION_DEAL, 'symbol': SYMBOL, 'volume': 0.05,
                                    'type': mcp_mt5.ORDER_TYPE_SELL, 'price': 100.0, 'sl': 105.0, 'tp': 90.0})
         self.assertEqual(sent.retcode, mcp_mt5.TRADE_RETCODE_DONE)
-        self.assertEqual(self.bridge.calls[0][1]['type'], 'SELL')
+        placed = [c for c in self.bridge.calls if c[0] == 'place_market_order']
+        self.assertEqual(placed[0][1]['type'], 'SELL')
 
     def test_server_refusal_is_reported(self):
         self.bridge.refuse = True
@@ -212,6 +213,7 @@ class OrderTests(Base):
         self.assertEqual(sent.retcode, mcp_mt5.TRADE_RETCODE_ERROR)
         self.assertIn('Invalid volume', sent.comment)
         self.assertEqual(self.bridge.positions, [])
+        self.assertEqual(len([c for c in self.bridge.calls if c[0] == 'place_market_order']), 1)   # not retried
 
     def test_answer_without_a_ticket_is_reported(self):
         class NoTicket(FakeBridge):
@@ -221,12 +223,124 @@ class OrderTests(Base):
                     return {'error': False, 'message': 'Market order success.', 'data': None}
                 return FakeBridge.call(self, tool, timeout=timeout, **args)
         bridge = NoTicket()
-        with patch.object(mcp_mt5, 'BRIDGE', bridge):
+        with patch.object(mcp_mt5, 'BRIDGE', bridge), patch.object(mcp_mt5, 'ORDER_RETRY_DELAY', 0):
             sent = mcp_mt5.order_send({'action': mcp_mt5.TRADE_ACTION_DEAL, 'symbol': SYMBOL, 'volume': 0.1,
                                        'type': mcp_mt5.TRADE_ACTION_DEAL, 'price': 100.05, 'sl': 95.0, 'tp': 115.0})
         self.assertEqual(sent.retcode, mcp_mt5.TRADE_RETCODE_ERROR)
         self.assertIn('no position ticket', sent.comment)
+        self.assertIn('after 3 attempts', sent.comment)
         self.assertNotIn('modify_position', [c[0] for c in bridge.calls])
+        self.assertEqual(len([c for c in bridge.calls if c[0] == 'place_market_order']), 3)   # bounded retries
+
+
+class RequoteTests(Base):
+    """A refused order that never reached the market is retried; one that did is never doubled."""
+
+    def setUp(self):
+        super().setUp()
+        patcher = patch.object(mcp_mt5, 'ORDER_RETRY_DELAY', 0)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def order(self):
+        return {'action': mcp_mt5.TRADE_ACTION_DEAL, 'symbol': SYMBOL, 'volume': 0.1,
+                'type': mcp_mt5.ORDER_TYPE_BUY, 'price': 100.05, 'sl': 95.0, 'tp': 115.0}
+
+    def test_requote_answer_is_retried_and_the_next_attempt_fills(self):
+        class Once(FakeBridge):
+            places = 0
+
+            def call(self, tool, timeout=None, **args):
+                if tool == 'place_market_order':
+                    Once.places += 1
+                    if Once.places == 1:
+                        self.calls.append((tool, dict(args)))
+                        return {'error': False, 'data': None, 'message':
+                                'BUY %s 0.0 LOT at 0.0 success (Position ID: 0) (retcode 10004)' % args['symbol']}
+                return FakeBridge.call(self, tool, timeout=timeout, **args)
+
+        bridge = Once()
+        with patch.object(mcp_mt5, 'BRIDGE', bridge):
+            sent = mcp_mt5.order_send(self.order())
+        self.assertEqual(sent.retcode, mcp_mt5.TRADE_RETCODE_DONE)
+        self.assertEqual(sent.order, bridge.ticket)
+        self.assertEqual(Once.places, 2)
+        self.assertEqual(len(bridge.positions), 1)
+
+    def test_requote_reported_in_the_data_block_is_retried_too(self):
+        class DataRetcode(FakeBridge):
+            places = 0
+
+            def call(self, tool, timeout=None, **args):
+                if tool == 'place_market_order':
+                    DataRetcode.places += 1
+                    if DataRetcode.places == 1:
+                        self.calls.append((tool, dict(args)))
+                        return {'error': True, 'message': 'order refused',
+                                'data': {'retcode': 10021, 'comment': 'Price changed'}}
+                return FakeBridge.call(self, tool, timeout=timeout, **args)
+
+        bridge = DataRetcode()
+        with patch.object(mcp_mt5, 'BRIDGE', bridge):
+            sent = mcp_mt5.order_send(self.order())
+        self.assertEqual(sent.retcode, mcp_mt5.TRADE_RETCODE_DONE)
+        self.assertEqual(DataRetcode.places, 2)
+
+    def test_ticketless_answer_that_did_open_a_position_is_adopted_not_doubled(self):
+        class SilentFill(FakeBridge):
+            def call(self, tool, timeout=None, **args):
+                if tool == 'place_market_order':
+                    self.calls.append((tool, dict(args)))
+                    self.ticket += 1
+                    self.positions.append({'id': self.ticket, 'symbol': args['symbol'], 'type': 0,
+                                           'volume': args['volume'], 'open': self.ask, 'sl': 0.0, 'tp': 0.0,
+                                           'profit': 0.0})
+                    return {'error': False, 'data': None, 'message': 'Market order success.'}
+                return FakeBridge.call(self, tool, timeout=timeout, **args)
+
+        bridge = SilentFill()
+        with patch.object(mcp_mt5, 'BRIDGE', bridge):
+            sent = mcp_mt5.order_send(self.order())
+        self.assertEqual(sent.retcode, mcp_mt5.TRADE_RETCODE_DONE)
+        self.assertEqual(sent.order, bridge.ticket)
+        self.assertEqual(len(bridge.positions), 1)                                   # no second order
+        self.assertEqual(len([c for c in bridge.calls if c[0] == 'place_market_order']), 1)
+        self.assertEqual((bridge.positions[0]['sl'], bridge.positions[0]['tp']), (95.0, 115.0))
+
+    def test_algo_trading_refusal_is_reported_with_the_broker_code_and_not_retried(self):
+        class Disabled(FakeBridge):
+            places = 0
+
+            def call(self, tool, timeout=None, **args):
+                if tool == 'place_market_order':
+                    Disabled.places += 1
+                    self.calls.append((tool, dict(args)))
+                    return {'error': False, 'message': 'BUY %s 0.0 LOT at 0.0 success (Position ID: 0)' % args['symbol'],
+                            'data': [10027, 0, 0, 0.0, 0.0, 0.0, 0.0, 'AutoTrading disabled by client', 0, 0, []]}
+                return FakeBridge.call(self, tool, timeout=timeout, **args)
+
+        bridge = Disabled()
+        with patch.object(mcp_mt5, 'BRIDGE', bridge):
+            sent = mcp_mt5.order_send(self.order())
+        self.assertEqual(sent.retcode, mcp_mt5.TRADE_RETCODE_ERROR)
+        self.assertIn('retcode 10027', sent.comment)
+        self.assertIn('AutoTrading disabled by client', sent.comment)
+        self.assertEqual(Disabled.places, 1)                                      # a terminal refusal is final
+
+    def test_refusal_tuple_yields_retcode_and_broker_comment(self):
+        answer = {'error': False, 'message': 'BUY X 0.0 LOT at 0.0 success (Position ID: 0)',
+                  'data': [10027, 0, 0, 0.0, 0.0, 0.0, 0.0, 'AutoTrading disabled by client', 0, 0, []]}
+        self.assertEqual(mcp_mt5._refusal_of(answer), (10027, 'AutoTrading disabled by client'))
+        self.assertEqual(mcp_mt5._refusal_of({'error': True, 'message': 'order refused',
+                                              'data': {'retcode': 10021, 'comment': 'Price changed'}}),
+                         (10021, 'Price changed'))
+
+    def test_retcode_helper_reads_data_and_message(self):
+        self.assertEqual(mcp_mt5._retcode_of({'data': {'retcode': 10027}}, ''), 10027)
+        self.assertEqual(mcp_mt5._retcode_of({'data': [10004]}, ''), 10004)
+        self.assertEqual(mcp_mt5._retcode_of({}, 'refused (retcode 10019)'), 10019)
+        self.assertEqual(mcp_mt5._retcode_of({}, 'no code here'), 0)
+        self.assertNotEqual(mcp_mt5.TRADE_RETCODE_ERROR, 10004)                      # 10004 is REQUOTE
 
     def test_sltp_request_modifies_the_position(self):
         self.bridge.positions.append({'id': 55, 'symbol': SYMBOL, 'type': 0, 'volume': 0.1,

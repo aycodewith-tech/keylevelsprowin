@@ -267,6 +267,19 @@ class ChartUiTests(unittest.TestCase):
                     missing.append((name, ref))
         self.assertEqual(missing, [])
 
+    def test_single_step_escape_button_is_in_the_page_and_wired(self):
+        # a switched-on step with nothing ticked blocks multi-step confirmation; the
+        # Auto tab says so in those words and offers a one-click switch to single step
+        self.assertIn('id="autoToSingle"', self.html)
+        self.assertIn('id="autoFix"', self.html)
+        self.assertIn('Use single step instead', self.html)
+        js = (HERE / 'panel.js').read_text(encoding='utf-8')
+        for word in ("$('autoFix').hidden = !(multi && blocked.length)",
+                     "$('autoToSingle').onclick",
+                     "$('autoMode').value = 'single'",
+                     'Multi-step confirmation is ON'):
+            self.assertIn(word, js)
+
     def test_alert_filter_panel_is_wired_in_panel_js(self):
         js = (HERE / 'panel.js').read_text(encoding='utf-8')
         for word in ('alertGrid', 'alert_settings', 'renderAlertFilter', 'alertFilterOn', 'alertMode'):
