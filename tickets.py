@@ -110,6 +110,8 @@ def order_ticket(desk, symbol, frame, pattern, side, lots, send=False):
         if tick is None:
             return {'ok': False, 'reasons': ['No tick available for %s' % symbol]}
         price = float(tick.ask if hit.get('side') == 'bullish' else tick.bid)
+        # trading.build checks the broker's minimum stop distance against the live quote
+        spec = dict(spec, bid=float(getattr(tick, 'bid', 0) or 0), ask=float(getattr(tick, 'ask', 0) or 0))
         hit['symbol'] = symbol
         ticket = trading.build(trade, hit, price, spec, equity, lots)
         ticket['frame'] = frame

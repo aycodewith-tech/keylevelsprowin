@@ -111,6 +111,23 @@ def build(trade, hit, price, info, equity, lots=None):
     if tp and tp_dist_pct > trade['tp_pct_ceiling'] + 1e-9:
         reasons.append('take profit is %.2f%% from entry, above the %.2f%% ceiling' % (tp_dist_pct, trade['tp_pct_ceiling']))
 
+    # The broker refuses a stop or a target that sits closer to the price than its own
+    # minimum stop distance (SYMBOL_TRADE_STOPS_LEVEL): retcode 10016 Invalid stops.
+    # MetaTrader 5 measures it against the price the position is closed at - Bid for a
+    # BUY, Ask for a SELL - and the check happens when the level is attached, which is
+    # after the market order has already filled.  Refuse the ticket up front instead of
+    # opening a position the broker will not let us protect.
+    stops_level = number(info.get('trade_stops_level'))
+    if stops_level > 0 and point > 0:
+        need = stops_level * point
+        bid, ask = number(info.get('bid')), number(info.get('ask'))
+        reference = (bid if buy else ask) or price
+        for label, level in (('stop loss', sl), ('take profit', tp)):
+            gap = abs(reference - level) if level else 0.0
+            if level and gap + 1e-12 < need:
+                reasons.append('%s is %.3f from the price: the broker needs at least %d points (%.3f) '
+                               'or it refuses the level as Invalid stops' % (label, gap, int(stops_level), need))
+
     per_lot = (distance / tick_size * tick_value) if distance else 0.0
     cap = min(vmax or trade['max_lot'], trade['max_lot'])
     if vmin and vmin > cap + 1e-12:
