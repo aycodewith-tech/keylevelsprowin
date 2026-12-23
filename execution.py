@@ -5,6 +5,23 @@ from trading import MAGIC, number
 
 FILLING = ('ORDER_FILLING_IOC', 'ORDER_FILLING_FOK', 'ORDER_FILLING_RETURN')
 
+# Refusals that prove nothing reached the market - the quote simply moved.
+RETRY_RETCODES = (10004, 10020, 10021)          # REQUOTE, PRICE_OFF, PRICE_CHANGED
+SEND_ATTEMPTS = 3
+RETRY_DELAY = 0.3
+
+
+def fresh_price(mt5, symbol, side):
+    """The live ask/bid after a requote, so the retry is priced at the current market."""
+    try:
+        tick = mt5.symbol_info_tick(symbol)
+    except Exception:                                      # noqa: BLE001
+        tick = None
+    if tick is None:
+        return None
+    value = getattr(tick, 'ask' if side == 'BUY' else 'bid', 0)
+    return float(value) if value else None
+
 
 def gate(trade, ledger, equity, now=None, open_count=0):
     """Account rules. ledger = {'times': [...], 'peak_equity': x, 'day': 'YYYY-MM-DD', 'day_start_equity': y}."""
@@ -41,6 +58,15 @@ def gate(trade, ledger, equity, now=None, open_count=0):
 
 def send(mt5, symbol, side, lots, price, sl, tp, deviation=20):
     """Send one market order with SL and TP attached, then prove they landed."""
+    info = getattr(mt5, 'terminal_info', None)
+    try:
+        terminal = info() if callable(info) else None
+    except Exception:                                      # noqa: BLE001
+        terminal = None
+    if terminal is not None and getattr(terminal, 'trade_allowed', True) is False:
+        return {'ok': False, 'stage': 'terminal', 'retcode': 10027,
+                'comment': "MetaTrader 5 has 'Algo Trading' switched off - press the Algo Trading button "
+                           "in the terminal (it turns itself off when the account is changed)"}
     req = {'action': mt5.TRADE_ACTION_DEAL, 'symbol': symbol, 'volume': float(lots),
            'type': mt5.ORDER_TYPE_BUY if side == 'BUY' else mt5.ORDER_TYPE_SELL,
            'price': float(price), 'sl': float(sl), 'tp': float(tp), 'deviation': int(deviation),
@@ -58,13 +84,24 @@ def send(mt5, symbol, side, lots, price, sl, tp, deviation=20):
     if checked is None:
         return {'ok': False, 'stage': 'order_check', 'retcode': getattr(probe, 'retcode', None),
                 'comment': str(getattr(probe, 'comment', '') or mt5.last_error())}
-    result = mt5.order_send(req)
-    if result is None:
-        return {'ok': False, 'stage': 'order_send', 'comment': str(mt5.last_error())}
-    retcode = getattr(result, 'retcode', None)
-    if retcode != getattr(mt5, 'TRADE_RETCODE_DONE', 10009):
+    result = None
+    for attempt in range(SEND_ATTEMPTS):
+        if attempt:
+            time.sleep(RETRY_DELAY * attempt)
+        result = mt5.order_send(req)
+        if result is None:
+            return {'ok': False, 'stage': 'order_send', 'comment': str(mt5.last_error())}
+        retcode = getattr(result, 'retcode', None)
+        if retcode == getattr(mt5, 'TRADE_RETCODE_DONE', 10009):
+            break
+        if retcode in RETRY_RETCODES and attempt + 1 < SEND_ATTEMPTS:
+            fresh = fresh_price(mt5, symbol, side)
+            if fresh:
+                req['price'] = fresh
+            continue
         return {'ok': False, 'stage': 'order_send', 'retcode': retcode,
                 'comment': str(getattr(result, 'comment', '') or 'broker refused the order')}
+    retcode = getattr(result, 'retcode', None)
     ticket = getattr(result, 'order', 0) or getattr(result, 'deal', 0)
     position = None
     for _ in range(15):
